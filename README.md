@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ギフト券・クーポン
 
-## Getting Started
+ギフト券やクーポン券の有効期限を管理するアプリ。
+[reservation-manager](https://github.com/tora1216/reservation-manager) をベースにしています。
 
-First, run the development server:
+## 機能
+
+- クーポン一覧（ホーム画面）
+  - 有効期限と期限までの残り日数バッジ（本日まで／あと N 日／期限切れ／無期限）
+  - 7日以内に期限が切れるクーポンの件数を通知
+  - クーポンURL（タップで開く）、コード・PIN（ワンタップでコピー）
+- クーポンの追加・編集・削除（削除時は確認ダイアログあり）
+  - 有効期限は日付で入力（未入力は無期限）。URL・コードは「詳細情報を追加」から入力
+- 使用済みチェック（使用済みにするときは確認ダイアログあり。使用済みは一覧から非表示、切り替えで表示可）
+- 残り枚数・残高の管理（詳細情報で「枚／回／円」を設定。カードの「1枚使う」「使う」で減らし、0 になると使用済み）
+- クーポンの複製（毎年届く株主優待などを、コピーして期限だけ変えて登録）
+- カテゴリ管理（設定画面で自由に作成。絵文字付き、並び替え・編集・削除対応）
+  - クーポン登録時はプルダウンでカテゴリを選択（プルダウンからその場で新規追加も可）
+  - カテゴリ削除時は対象のクーポンを「未選択」に変更
+- カテゴリフィルター・並べ替え（期限順／登録順／名前順）
+- 期限別のまとめ表示（期限順のとき「1週間以内／1ヶ月以内／それ以降／無期限／期限切れ／使用済み」に区切って表示）
+- 期限の通知（設定でオン）
+  - アプリを開いたとき・アプリに戻ったときに、期限が近い未使用クーポンを1日1回通知
+  - 何日前から通知するかを選択可（3／7／14／30日）
+  - アプリを閉じている間は通知されません（サーバーを使わないため）
+  - iPhone はホーム画面に追加したアプリでのみ利用可（iOS 16.4 以降）
+- ホーム画面に追加（PWA）
+  - iPhone の Safari で開いたときは追加方法を案内
+- ダークモード対応
+
+## データの保存先
+
+データはブラウザの localStorage に保存します（サーバー・アカウント不要）。
+
+- `gifty:coupons`：クーポン
+- `gifty:media`：カテゴリ
+
+※ 端末・ブラウザごとに別々のデータになります。ブラウザのサイトデータを消すとクーポンも消えます。
+
+## 開発
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[http://localhost:3000](http://localhost:3000) で確認。
