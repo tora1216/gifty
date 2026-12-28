@@ -20,6 +20,20 @@ function parseDate(ymd: string): Date | null {
   return new Date(y, m - 1, d)
 }
 
+function toYmd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** 有効期限のボタン: 今月末〜3か月後の月末と、半年後の月末（期限は月末が多いため） */
+function expiryPresets(): { label: string; ymd: string }[] {
+  const now = new Date()
+  return [0, 1, 2, 3, 6].map((i) => {
+    const end = new Date(now.getFullYear(), now.getMonth() + i + 1, 0)
+    const label = i === 0 ? '今月末' : i === 6 ? '半年後の月末' : `${end.getMonth() + 1}月末`
+    return { label, ymd: toYmd(end) }
+  })
+}
+
 /** "YYYY-MM-DD" までの日数。0=本日、負数=過去、null=未設定 */
 function daysUntil(ymd: string): number | null {
   const date = parseDate(ymd)
@@ -640,14 +654,30 @@ function ExpiryField({ value, onChange, boxClass }: {
   )
 }
 
+/** 入力欄の下に並べる候補ボタン */
+function Chip({ active = false, onClick, children }: { active?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`shrink-0 max-w-full truncate text-xs rounded-full px-2.5 py-1 transition-colors ${active
+        ? 'bg-emerald-500 text-white'
+        : 'text-gray-600 bg-gray-100 hover:bg-emerald-50 hover:text-emerald-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400'}`}>
+      {children}
+    </button>
+  )
+}
+
+const VALUE_PRESETS = ['500円', '1,000円', '2,000円', '5,000円']
+
 /** カテゴリのプルダウンで「新しく追加」を表す値（カテゴリ名と重ならないもの） */
 const NEW_MEDIUM_OPTION = '\u0000new'
 
-function CouponFormModal({ initialData, duplicate = false, media, onClose, onSave }: {
+function CouponFormModal({ initialData, duplicate = false, media, coupons, onClose, onSave }: {
   initialData?: Coupon
   /** initialData をもとに新しいクーポンを作る */
   duplicate?: boolean
   media: Medium[]
+  /** クーポン名の候補を出すための登録済みクーポン */
+  coupons: Coupon[]
   onClose: () => void
   onSave: (data: CouponInput) => Promise<void>
 }) {
@@ -688,6 +718,25 @@ function CouponFormModal({ initialData, duplicate = false, media, onClose, onSav
 
   const isEdit = initialData !== undefined && !duplicate
 
+  // 選んだカテゴリで過去に登録したクーポン名を、新しい順に3件まで候補として出す
+  const typedName = name.trim()
+  const nameSuggestions: Coupon[] = []
+  if (!isEdit && medium) {
+    const byNewest = coupons.filter((c) => c.medium === medium).sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1))
+    for (const c of byNewest) {
+      if (nameSuggestions.length >= 3) break
+      if (c.name !== typedName && c.name.includes(typedName) && !nameSuggestions.some((x) => x.name === c.name)) nameSuggestions.push(c)
+    }
+  }
+
+  // 候補を選んだら、金額が未入力なら前回の金額も入れる
+  function applyNameSuggestion(c: Coupon) {
+    setName(c.name); setError('')
+    if (!value.trim() && c.value) setValue(c.value)
+  }
+
+  const expiryOptions = expiryPresets()
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) { setError('クーポン名を入力してください'); return }
@@ -726,14 +775,6 @@ function CouponFormModal({ initialData, duplicate = false, media, onClose, onSav
         </div>
 
         <form onSubmit={handleSubmit} className="px-6 py-5 flex flex-col gap-4">
-          {/* クーポン名 */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">クーポン名 <span className="text-red-500">*</span></label>
-            <input type="text" value={name} onChange={(e) => { setName(e.target.value); setError('') }}
-              placeholder="例: スターバックス ドリンクチケット" className={inputClass} />
-            {error && <p className="text-xs text-red-500">{error}</p>}
-          </div>
-
           {/* カテゴリ */}
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">カテゴリ</label>
@@ -777,17 +818,42 @@ function CouponFormModal({ initialData, duplicate = false, media, onClose, onSav
             )}
           </div>
 
+          {/* クーポン名 */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">クーポン名 <span className="text-red-500">*</span></label>
+            <input type="text" value={name} onChange={(e) => { setName(e.target.value); setError('') }}
+              placeholder="例: スターバックス ドリンクチケット" className={inputClass} />
+            {error && <p className="text-xs text-red-500">{error}</p>}
+            {nameSuggestions.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {nameSuggestions.map((c) => (
+                  <Chip key={c.id} onClick={() => applyNameSuggestion(c)}>{c.name}</Chip>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* 金額・内容 */}
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">金額・内容</label>
             <input type="text" value={value} onChange={(e) => setValue(e.target.value)}
               placeholder="例: 500円分" className={`w-full ${inputClass}`} />
+            <div className="flex flex-wrap gap-1.5">
+              {VALUE_PRESETS.map((p) => (
+                <Chip key={p} active={value === p} onClick={() => setValue(p)}>{p}</Chip>
+              ))}
+            </div>
           </div>
 
           {/* 有効期限 */}
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">有効期限</label>
             <ExpiryField value={expiresAt} onChange={setExpiresAt} boxClass={inputClass} />
+            <div className="flex flex-wrap gap-1.5">
+              {expiryOptions.map((m) => (
+                <Chip key={m.ymd} active={expiresAt === m.ymd} onClick={() => setExpiresAt(m.ymd)}>{m.label}</Chip>
+              ))}
+            </div>
           </div>
 
           {/* メモ */}
@@ -1160,9 +1226,9 @@ export default function CouponList() {
       </button>
 
       {settingsOpen && <SettingsModal media={media} onClose={() => setSettingsOpen(false)} onMediumDeleted={(label) => { if (filterMedium === label) setFilterMedium(null) }} />}
-      {addOpen && <CouponFormModal media={media} onClose={() => setAddOpen(false)} onSave={handleAdd} />}
-      {editTarget && <CouponFormModal initialData={editTarget} media={media} onClose={() => setEditTarget(null)} onSave={handleUpdate} />}
-      {duplicateTarget && <CouponFormModal initialData={duplicateTarget} duplicate media={media} onClose={() => setDuplicateTarget(null)} onSave={handleDuplicate} />}
+      {addOpen && <CouponFormModal media={media} coupons={coupons} onClose={() => setAddOpen(false)} onSave={handleAdd} />}
+      {editTarget && <CouponFormModal initialData={editTarget} media={media} coupons={coupons} onClose={() => setEditTarget(null)} onSave={handleUpdate} />}
+      {duplicateTarget && <CouponFormModal initialData={duplicateTarget} duplicate media={media} coupons={coupons} onClose={() => setDuplicateTarget(null)} onSave={handleDuplicate} />}
     </div>
   )
 }
