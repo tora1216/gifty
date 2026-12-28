@@ -978,6 +978,18 @@ export default function CouponList() {
   const [filterMedium, setFilterMedium] = useState<string | null>(null)
   const [sortOrder, setSortOrder] = useState<SortOrder>('expiry')
   const [showUsed, setShowUsed] = useState(false)
+
+  // 上部（ヘッダー＋カテゴリの絞り込み）の高さを CSS 変数にして、期限の見出しをその下に固定する
+  const topBarRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = topBarRef.current
+    if (!el) return
+    const update = () => document.documentElement.style.setProperty('--top-bar-h', `${el.offsetHeight}px`)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const notifySettings = useSyncExternalStore(subscribeNotifySettings, getNotifySettings, getServerNotifySettings)
   // iPhone の Safari で開いていて、まだホーム画面に追加していない場合に案内を出す
   const canShowInstallHint = useSyncExternalStore(
@@ -1043,85 +1055,72 @@ export default function CouponList() {
   }
 
   const usedCount = coupons.filter((c) => c.used).length
-  // 未使用で期限が近いもの（本日〜通知設定の日数以内）
-  const expiringSoon = loading ? [] : coupons.filter((c) => {
-    if (c.used) return false
-    const d = getDaysLeft(c)
-    return d !== null && d >= 0 && d <= notifySettings.days
-  })
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-100 shadow-sm dark:bg-gray-900 dark:border-gray-800">
-        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <h1 className="text-lg font-bold text-gray-900 tracking-tight dark:text-white">🎁 ギフト券・クーポン</h1>
-          <div className="flex items-center gap-1">
-            <button onClick={toggleTheme}
-              className="text-gray-400 hover:text-gray-700 transition-colors p-1.5 rounded-lg hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-800"
-              aria-label={isDark ? 'ライトモードに切替' : 'ダークモードに切替'}>
-              {isDark ? (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
-              ) : (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              )}
-            </button>
-            <button onClick={() => setSettingsOpen(true)}
-              className="text-gray-400 hover:text-gray-700 transition-colors p-1.5 rounded-lg hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-800" aria-label="設定">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {!loading && media.length > 0 && (
-        <div className="sticky top-14 z-30 bg-white dark:bg-gray-900">
-          <div className="max-w-2xl mx-auto px-4 pt-2 pb-2 flex flex-col">
-            <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
-              <button onClick={() => setFilterMedium(null)}
-                className={`shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                  filterMedium === null
-                    ? 'bg-emerald-500 text-white'
-                    : 'bg-white text-gray-600 border border-gray-200 hover:border-emerald-300 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
-                }`}>
-                すべて
+      <div ref={topBarRef} className="sticky top-0 z-40">
+        <header className="bg-white border-b border-gray-100 shadow-sm dark:bg-gray-900 dark:border-gray-800">
+          <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
+            <h1 className="text-lg font-bold text-gray-900 tracking-tight dark:text-white">🎁 ギフト券・クーポン</h1>
+            <div className="flex items-center gap-1">
+              <button onClick={toggleTheme}
+                className="text-gray-400 hover:text-gray-700 transition-colors p-1.5 rounded-lg hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-800"
+                aria-label={isDark ? 'ライトモードに切替' : 'ダークモードに切替'}>
+                {isDark ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="5" />
+                    <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                    <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                )}
               </button>
-              {media.map((m) => (
-                <button key={m.id} onClick={() => setFilterMedium(filterMedium === m.label ? null : m.label)}
-                  className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                    filterMedium === m.label
+              <button onClick={() => setSettingsOpen(true)}
+                className="text-gray-400 hover:text-gray-700 transition-colors p-1.5 rounded-lg hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-800" aria-label="設定">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </header>
+  
+        {!loading && media.length > 0 && (
+          <div className="bg-white dark:bg-gray-900">
+            <div className="max-w-2xl mx-auto px-4 pt-2 pb-2 flex flex-col">
+              <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+                <button onClick={() => setFilterMedium(null)}
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+                    filterMedium === null
                       ? 'bg-emerald-500 text-white'
                       : 'bg-white text-gray-600 border border-gray-200 hover:border-emerald-300 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
                   }`}>
-                  <span>{m.emoji}</span>
-                  {filterMedium === m.label && <span>{m.label}</span>}
+                  すべて
                 </button>
-              ))}
+                {media.map((m) => (
+                  <button key={m.id} onClick={() => setFilterMedium(filterMedium === m.label ? null : m.label)}
+                    className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+                      filterMedium === m.label
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-white text-gray-600 border border-gray-200 hover:border-emerald-300 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
+                    }`}>
+                    <span>{m.emoji}</span>
+                    {filterMedium === m.label && <span>{m.label}</span>}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <main className="max-w-2xl mx-auto px-4 pt-3 pb-28">
-        {expiringSoon.length > 0 && (
-          <div className="mb-3 flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-700 text-sm rounded-xl px-4 py-3 dark:bg-orange-900/20 dark:border-orange-800 dark:text-orange-400">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-              <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-            <span>{notifySettings.days}日以内に期限が切れるクーポンが <strong>{expiringSoon.length} 件</strong> あります</span>
-          </div>
-        )}
         {canShowInstallHint && !installHintDismissed && (
           <div className="mb-3 flex items-start gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 text-sm rounded-xl px-4 py-3 dark:bg-emerald-900/20 dark:border-emerald-900 dark:text-emerald-300">
             <p className="flex-1 leading-relaxed">
@@ -1191,7 +1190,8 @@ export default function CouponList() {
                 <div className="flex flex-col gap-6">
                   {groupByExpiry(sorted).map((group) => (
                     <section key={group.key} className="flex flex-col gap-3">
-                      <h2 className={`flex items-center gap-2 text-sm font-semibold ${group.accent ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                      <h2 style={{ top: 'var(--top-bar-h, 56px)' }}
+                        className={`sticky z-20 -mx-4 px-4 -my-2 py-2 bg-gray-50 dark:bg-gray-950 flex items-center gap-2 text-sm font-semibold ${group.accent ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'}`}>
                         {group.label}
                         <span className="text-xs font-medium text-gray-400 dark:text-gray-500">{group.items.length} 件</span>
                       </h2>
